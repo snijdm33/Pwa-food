@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#16a34a" />
+  <meta name="description" content="Log je eten met foto of tekst en zie direct calorieën en eiwitten." />
+  <title>Calorie &amp; Eiwit Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/favicon.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Voeding" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Voeding</h1>
+      <p id="todayLabel" class="subtitle"></p>
+    </div>
+    <button id="settingsBtn" class="icon-btn" aria-label="Instellingen" title="Instellingen">⚙️</button>
+  </header>
+
+  <main>
+    <section class="summary-card" aria-label="Dagtotalen">
+      <div class="summary-row">
+        <div class="summary-metric">
+          <span class="metric-label">Calorieën</span>
+          <span class="metric-value"><span id="kcalTotal">0</span><span id="kcalGoalLabel" class="metric-goal"></span></span>
+        </div>
+        <div class="bar"><div id="kcalBar" class="bar-fill kcal"></div></div>
+      </div>
+      <div class="summary-row">
+        <div class="summary-metric">
+          <span class="metric-label">Eiwitten</span>
+          <span class="metric-value"><span id="proteinTotal">0</span><span class="unit">g</span><span id="proteinGoalLabel" class="metric-goal"></span></span>
+        </div>
+        <div class="bar"><div id="proteinBar" class="bar-fill protein"></div></div>
+      </div>
+    </section>
+
+    <section aria-label="Dagboek">
+      <h2 class="section-title">Vandaag gegeten</h2>
+      <ul id="logList" class="log-list"></ul>
+      <p id="emptyState" class="empty-state">Nog niets gelogd. Tik op + om iets toe te voegen.</p>
+    </section>
+  </main>
+
+  <button id="addBtn" class="fab" aria-label="Voedsel toevoegen">+</button>
+
+  <!-- Toevoegen dialoog -->
+  <dialog id="addDialog" class="sheet">
+    <div class="sheet-header">
+      <h2>Voedsel toevoegen</h2>
+      <button class="icon-btn" id="closeAddBtn" aria-label="Sluiten">✕</button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" id="tabTextBtn" role="tab" aria-selected="true">Tekst</button>
+      <button class="tab-btn" id="tabPhotoBtn" role="tab" aria-selected="false">Foto</button>
+    </div>
+
+    <div id="tabText" class="tab-panel">
+      <input id="searchInput" type="text" inputmode="search" placeholder="Zoek voedsel, bv. appel, kipfilet..." autocomplete="off" />
+      <ul id="searchResults" class="result-list"></ul>
+      <div id="recentWrap">
+        <h3 class="section-title small">Vaak gebruikt</h3>
+        <ul id="recentList" class="result-list"></ul>
+      </div>
+    </div>
+
+    <div id="tabPhoto" class="tab-panel hidden">
+      <label class="photo-picker" for="photoInput">
+        <span id="photoPickerLabel">📷 Maak of kies een foto</span>
+        <img id="photoPreview" class="hidden" alt="Voorbeeld van gekozen foto" />
+      </label>
+      <input id="photoInput" type="file" accept="image/*" capture="environment" class="visually-hidden" />
+      <button id="recognizeBtn" class="primary-btn hidden">Herken voedsel</button>
+      <p id="photoStatus" class="hint"></p>
+      <p id="noKeyHint" class="hint hidden">
+        Foto-herkenning gebruikt de Claude API. Stel eerst je eigen API-sleutel in bij
+        <button type="button" id="openSettingsFromPhoto" class="link-btn">Instellingen</button>.
+      </p>
+    </div>
+
+    <div id="quantityStep" class="quantity-step hidden">
+      <h3 id="chosenFoodName" class="chosen-food"></h3>
+      <p id="chosenFoodSource" class="hint"></p>
+
+      <div class="unit-toggle" role="radiogroup" aria-label="Eenheid">
+        <button type="button" id="unitGramBtn" class="unit-btn active">Gram</button>
+        <button type="button" id="unitStukBtn" class="unit-btn">Stuks</button>
+      </div>
+
+      <div id="gramFields" class="field-row">
+        <label>
+          Aantal gram
+          <input id="gramInput" type="number" inputmode="decimal" min="0" step="1" value="100" />
+        </label>
+      </div>
+
+      <div id="stukFields" class="field-row hidden">
+        <label>
+          Aantal stuks
+          <input id="stukCountInput" type="number" inputmode="decimal" min="0" step="0.5" value="1" />
+        </label>
+        <label>
+          Gram per stuk
+          <input id="stukGramInput" type="number" inputmode="decimal" min="1" step="1" value="100" />
+        </label>
+      </div>
+
+      <div class="preview-card">
+        <div><span id="previewKcal">0</span> kcal</div>
+        <div><span id="previewProtein">0</span> g eiwit</div>
+      </div>
+
+      <button id="addEntryBtn" class="primary-btn">Toevoegen aan dagboek</button>
+    </div>
+  </dialog>
+
+  <!-- Instellingen dialoog -->
+  <dialog id="settingsDialog" class="sheet">
+    <div class="sheet-header">
+      <h2>Instellingen</h2>
+      <button class="icon-btn" id="closeSettingsBtn" aria-label="Sluiten">✕</button>
+    </div>
+
+    <label class="settings-field">
+      Anthropic API-sleutel (voor foto-herkenning)
+      <input id="apiKeyInput" type="password" placeholder="sk-ant-..." autocomplete="off" />
+    </label>
+    <p class="hint">
+      Wordt alleen opgeslagen in je eigen browser en rechtstreeks naar api.anthropic.com gestuurd.
+      Maak een sleutel op console.anthropic.com. Zonder sleutel werkt tekstueel invoeren gewoon.
+    </p>
+
+    <label class="settings-field">
+      Dagelijks caloriedoel (kcal, optioneel)
+      <input id="kcalGoalInput" type="number" inputmode="numeric" min="0" step="10" placeholder="bv. 2200" />
+    </label>
+
+    <label class="settings-field">
+      Dagelijks eiwitdoel (gram, optioneel)
+      <input id="proteinGoalInput" type="number" inputmode="numeric" min="0" step="1" placeholder="bv. 130" />
+    </label>
+
+    <button id="saveSettingsBtn" class="primary-btn">Opslaan</button>
+    <button id="clearDataBtn" class="danger-btn">Alle dagboekgegevens wissen</button>
+  </dialog>
+
+  <script src="js/foodData.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/nutrition.js"></script>
+  <script src="js/vision.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
